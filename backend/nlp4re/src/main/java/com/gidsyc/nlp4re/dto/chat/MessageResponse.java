@@ -7,5 +7,6 @@ public record MessageResponse(
     UUID id,
     String sender,
     String content,
+    String kind,
     LocalDateTime createdAt
 ) {}
