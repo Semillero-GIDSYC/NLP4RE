@@ -20,41 +20,160 @@
       </button>
     </div>
 
-    <!-- Conversations List -->
-    <div class="flex-1 overflow-y-auto p-4 space-y-2 scrollbar-thin">
-      @if (conversations().length === 0) {
-        <div class="text-center py-8 text-slate-500 text-sm">
-          No hay conversaciones previas.
-        </div>
-      } @else {
-        @for (conv of conversations(); track conv.id) {
-          <div 
-            (click)="selectConversation(conv)"
-            [class]="activeConversation()?.id === conv.id 
-              ? 'bg-slate-800 border-slate-700 text-white' 
-              : 'hover:bg-slate-800/40 border-transparent text-slate-400 hover:text-slate-200'"
-            class="group flex items-center justify-between p-3 rounded-lg border transition-all cursor-pointer select-none"
+    <!-- Projects and Conversations -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-thin">
+      <!-- Projects (folders) -->
+      <section>
+        <div class="flex items-center justify-between px-1 mb-2">
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Proyectos</span>
+          <button
+            (click)="openCreateProject()"
+            [disabled]="isAnalyzing()"
+            class="p-1 rounded text-slate-500 hover:text-slate-200 hover:bg-slate-800 cursor-pointer transition-all disabled:opacity-40 disabled:pointer-events-none"
+            title="Nuevo proyecto"
           >
-            <div class="flex items-center gap-3 overflow-hidden">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-slate-500 flex-shrink-0">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 2.053 1.518 3.82 3.528 3.82h3.94l3.483 3.483a.75.75 0 0 0 1.28-.53V16.5h.008a3.75 3.75 0 0 0 3.75-3.75V5.625a3.75 3.75 0 0 0-3.75-3.75H6.375A3.75 3.75 0 0 0 2.625 5.625v7.125Z" />
-              </svg>
-              <span class="text-sm font-medium truncate">{{ conv.title }}</span>
+            <!-- Heroicons: folder-plus -->
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 10.5v6m3-3H9m4.06-7.19-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+            </svg>
+          </button>
+        </div>
+
+        @if (projects().length === 0) {
+          <button
+            (click)="openCreateProject()"
+            [disabled]="isAnalyzing()"
+            class="w-full text-left px-3 py-2 rounded-lg text-xs text-slate-500 hover:text-slate-300 hover:bg-slate-800/40 cursor-pointer transition-all"
+          >
+            Crear un proyecto
+          </button>
+        }
+
+        <div class="space-y-0.5">
+          @for (project of projects(); track project.id) {
+            <div>
+              <div
+                (click)="openProject(project)"
+                [class]="viewProject()?.id === project.id
+                  ? 'bg-slate-800 text-white'
+                  : 'text-slate-300 hover:bg-slate-800/40 hover:text-slate-100'"
+                class="group flex items-center gap-1.5 pl-1 pr-2 py-2 rounded-lg cursor-pointer transition-all select-none"
+              >
+                <button
+                  (click)="toggleProject($event, project.id)"
+                  class="p-0.5 rounded text-slate-500 hover:text-slate-200 cursor-pointer flex-shrink-0"
+                  [title]="isExpanded(project.id) ? 'Contraer' : 'Expandir'"
+                >
+                  <!-- Heroicons: chevron-right -->
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
+                       class="w-3 h-3 transition-transform" [class.rotate-90]="isExpanded(project.id)">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+                  </svg>
+                </button>
+                @if (isExpanded(project.id)) {
+                  <!-- Heroicons: folder-open -->
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-amber-400/80 flex-shrink-0">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 9.776c.112-.017.227-.026.344-.026h15.812c.117 0 .232.009.344.026m-16.5 0a2.25 2.25 0 0 0-1.883 2.542l.857 6a2.25 2.25 0 0 0 2.227 1.932H19.05a2.25 2.25 0 0 0 2.227-1.932l.857-6a2.25 2.25 0 0 0-1.883-2.542m-16.5 0V6A2.25 2.25 0 0 1 6 3.75h3.879a1.5 1.5 0 0 1 1.06.44l2.122 2.12a1.5 1.5 0 0 0 1.06.44H18A2.25 2.25 0 0 1 20.25 9v.776" />
+                  </svg>
+                } @else {
+                  <!-- Heroicons: folder -->
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-amber-400/80 flex-shrink-0">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                  </svg>
+                }
+                <span class="text-sm font-medium truncate flex-1">{{ project.name }}</span>
+                <span class="text-[10px] text-slate-500 group-hover:hidden">{{ projectConversations(project.id).length }}</span>
+                <button
+                  (click)="startNewConversationInProject($event, project.id)"
+                  [disabled]="isAnalyzing()"
+                  class="hidden group-hover:block p-0.5 rounded text-slate-500 hover:text-slate-200 cursor-pointer"
+                  title="Nueva conversación en este proyecto"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                  </svg>
+                </button>
+              </div>
+
+              @if (isExpanded(project.id)) {
+                <div class="ml-5 pl-2 border-l border-slate-800 space-y-0.5 mt-0.5">
+                  @for (conv of projectConversations(project.id); track conv.id) {
+                    <ng-container *ngTemplateOutlet="conversationRow; context: { $implicit: conv }"></ng-container>
+                  } @empty {
+                    <button
+                      (click)="startNewConversationInProject($event, project.id)"
+                      [disabled]="isAnalyzing()"
+                      class="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-500 hover:text-slate-300 hover:bg-slate-800/40 cursor-pointer"
+                    >
+                      + Nueva conversación
+                    </button>
+                  }
+                </div>
+              }
             </div>
-            
-            <button 
-              (click)="deleteConversation($event, conv.id)"
-              [disabled]="isAnalyzing()"
-              class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-700 text-slate-500 hover:text-red-400 cursor-pointer transition-all disabled:opacity-0"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
-                <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-              </svg>
-            </button>
+          }
+        </div>
+      </section>
+
+      <!-- Conversations without project -->
+      <section>
+        <div class="px-1 mb-2">
+          <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Chats</span>
+        </div>
+        @if (looseConversations().length === 0) {
+          <div class="px-3 py-2 text-slate-500 text-xs">
+            No hay conversaciones sueltas.
+          </div>
+        } @else {
+          <div class="space-y-0.5">
+            @for (conv of looseConversations(); track conv.id) {
+              <ng-container *ngTemplateOutlet="conversationRow; context: { $implicit: conv }"></ng-container>
+            }
           </div>
         }
-      }
+      </section>
     </div>
+
+    <!-- Conversation row (shared by folders and loose chats) -->
+    <ng-template #conversationRow let-conv>
+      <div
+        (click)="selectConversation(conv)"
+        [class]="activeConversation()?.id === conv.id
+          ? 'bg-slate-800 text-white'
+          : 'hover:bg-slate-800/40 text-slate-400 hover:text-slate-200'"
+        class="group flex items-center justify-between gap-2 px-3 py-2 rounded-lg transition-all cursor-pointer select-none"
+      >
+        <div class="flex items-center gap-2.5 overflow-hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-slate-500 flex-shrink-0">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 2.053 1.518 3.82 3.528 3.82h3.94l3.483 3.483a.75.75 0 0 0 1.28-.53V16.5h.008a3.75 3.75 0 0 0 3.75-3.75V5.625a3.75 3.75 0 0 0-3.75-3.75H6.375A3.75 3.75 0 0 0 2.625 5.625v7.125Z" />
+          </svg>
+          <span class="text-sm truncate">{{ conv.title }}</span>
+        </div>
+        <div class="flex items-center gap-0.5 flex-shrink-0">
+          <button
+            (click)="openMoveConversation($event, conv)"
+            [disabled]="isAnalyzing()"
+            class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-700 text-slate-500 hover:text-slate-200 cursor-pointer transition-all disabled:opacity-0"
+            title="Mover a proyecto"
+          >
+            <!-- Heroicons: folder-arrow-down -->
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m9 13.5 3 3m0 0 3-3m-3 3v-6m1.06-4.19-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+            </svg>
+          </button>
+          <button
+            (click)="deleteConversation($event, conv.id)"
+            [disabled]="isAnalyzing()"
+            class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-700 text-slate-500 hover:text-red-400 cursor-pointer transition-all disabled:opacity-0"
+            title="Eliminar conversación"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </ng-template>
 
     <!-- User Profile Badge & Logout -->
     <div class="p-4 border-t border-slate-800 bg-slate-900 flex items-center justify-between">
@@ -88,10 +207,31 @@
   <main class="flex-1 flex flex-col h-full bg-slate-50 relative">
     <!-- Active Chat Header with Model Selector and API Key Settings -->
     <div class="h-16 border-b border-slate-200 px-6 flex items-center justify-between bg-white z-10 flex-shrink-0">
-      <div class="flex items-center gap-3 overflow-hidden">
-        <h3 class="font-bold text-slate-800 truncate text-sm md:text-base">
-          {{ activeConversation() ? activeConversation()!.title : 'Nuevo Análisis de Requisitos' }}
-        </h3>
+      <div class="flex items-center gap-2 overflow-hidden">
+        @if (viewProject(); as project) {
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-5 h-5 text-amber-500 flex-shrink-0">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+          </svg>
+          <h3 class="font-bold text-slate-800 truncate text-sm md:text-base">{{ project.name }}</h3>
+        } @else {
+          @if (projectById(activeConversation() ? activeConversation()!.projectId : newChatProjectId()); as project) {
+            <button
+              (click)="openProject(project)"
+              [disabled]="isAnalyzing()"
+              class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-blue-900 cursor-pointer flex-shrink-0 disabled:pointer-events-none"
+              title="Abrir el proyecto"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-amber-500">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+              </svg>
+              <span class="truncate max-w-40">{{ project.name }}</span>
+            </button>
+            <span class="text-slate-300">/</span>
+          }
+          <h3 class="font-bold text-slate-800 truncate text-sm md:text-base">
+            {{ activeConversation() ? activeConversation()!.title : 'Nuevo Análisis de Requisitos' }}
+          </h3>
+        }
       </div>
 
       <div class="flex items-center gap-3 flex-shrink-0">
@@ -135,7 +275,92 @@
       (scroll)="onChatScroll()"
       class="flex-1 overflow-y-auto px-6 py-8 space-y-6"
     >
-      @if (!activeConversation() && messages().length === 0 && !isAnalyzing()) {
+      @if (viewProject(); as project) {
+        <!-- Project View -->
+        <div class="max-w-3xl mx-auto space-y-8 animate-fade-in">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Proyecto</p>
+              <h1 class="text-2xl font-bold text-slate-900 mt-1 break-words">{{ project.name }}</h1>
+              <p class="text-sm text-slate-600 mt-2 leading-relaxed whitespace-pre-wrap">{{ project.description || 'Sin descripción. Agrega una para darle contexto al modelo: de qué trata el sistema, sus actores y términos clave.' }}</p>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button
+                (click)="openEditProject(null, project)"
+                class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 cursor-pointer transition-all"
+                title="Editar proyecto"
+              >
+                <!-- Heroicons: pencil -->
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125" />
+                </svg>
+              </button>
+              <button
+                (click)="askDeleteProject(null, project)"
+                class="p-2 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer transition-all"
+                title="Eliminar proyecto"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-4 py-3">
+            Cada requisito que evalúes en este proyecto se compara con los demás requisitos del proyecto, y recibe una calificación de <span class="font-semibold text-slate-700">consistencia</span>: si los contradice o los repite, el sistema te dice con cuál. Escribe abajo para empezar una conversación nueva aquí.
+          </p>
+
+          <section>
+            <h2 class="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
+              Conversaciones <span class="text-slate-400 font-normal">({{ projectConversations(project.id).length }})</span>
+            </h2>
+            <div class="divide-y divide-slate-100">
+              @for (conv of projectConversations(project.id); track conv.id) {
+                <button
+                  (click)="selectConversation(conv)"
+                  class="w-full flex items-center justify-between gap-4 py-3 text-left hover:bg-slate-100/60 px-2 -mx-2 rounded cursor-pointer transition-all"
+                >
+                  <span class="text-sm text-slate-800 truncate">{{ conv.title }}</span>
+                  <span class="text-xs text-slate-400 flex-shrink-0">{{ conv.createdAt | date: 'dd/MM/yyyy' }}</span>
+                </button>
+              } @empty {
+                <p class="py-3 text-sm text-slate-500">Todavía no hay conversaciones en este proyecto.</p>
+              }
+            </div>
+          </section>
+
+          <section>
+            <h2 class="text-sm font-semibold text-slate-900 pb-2 border-b border-slate-200">
+              Requisitos evaluados <span class="text-slate-400 font-normal">({{ viewRequirements().length }})</span>
+            </h2>
+            <ol class="divide-y divide-slate-100">
+              @for (req of viewRequirements(); track req.id) {
+                <li class="py-3 flex gap-3">
+                  <span class="text-xs font-semibold text-slate-400 w-8 flex-shrink-0 pt-0.5">R{{ $index + 1 }}</span>
+                  <div class="min-w-0">
+                    <p class="text-sm text-slate-800 leading-relaxed">{{ req.content }}</p>
+                    <p class="text-xs text-slate-400 mt-0.5 truncate">{{ req.conversationTitle }}</p>
+                  </div>
+                </li>
+              } @empty {
+                <li class="py-3 text-sm text-slate-500">Los requisitos que evalúes en este proyecto aparecerán aquí.</li>
+              }
+            </ol>
+          </section>
+        </div>
+      } @else if (!activeConversation() && messages().length === 0 && !isAnalyzing() && projectById(newChatProjectId()); as project) {
+        <!-- New conversation inside a project -->
+        <div class="h-full flex flex-col items-center justify-center max-w-xl mx-auto text-center space-y-4">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-12 h-12 text-amber-500">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+          </svg>
+          <h1 class="text-2xl font-bold text-slate-900">Nueva conversación en {{ project.name }}</h1>
+          <p class="text-sm text-slate-500 leading-relaxed">
+            Además de las cinco dimensiones de la ISO 29148, cada requisito se evaluará por su consistencia con los demás requisitos de este proyecto.
+          </p>
+        </div>
+      } @else if (!activeConversation() && messages().length === 0 && !isAnalyzing()) {
         <!-- Welcome Hub -->
         <div class="h-full flex flex-col items-center justify-center max-w-2xl mx-auto text-center space-y-6">
           <div class="w-16 h-16 rounded-xl bg-blue-900 flex items-center justify-center font-bold text-white text-3xl shadow-sm">N</div>
@@ -177,12 +402,12 @@
                 <div class="space-y-4">
                   <!-- Evaluation Dimension Scores -->
                   <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-                    @for (dim of ['VERIFIABILITY', 'ATOMICITY', 'AMBIGUITY', 'COMPLETENESS', 'TRACEABLE']; track dim) {
+                    @for (dim of baseDimensions; track dim) {
                       @if (aiData.evaluation[dim]; as metric) {
                         @if (isTypingVisible(msg.id, aiData, 'dim', $index)) {
                           <div class="p-4 rounded-lg bg-white border border-slate-200 flex flex-col shadow-sm animate-fade-in">
                             <div>
-                              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{{ dim === 'TRACEABLE' ? 'TRAZABILIDAD' : dim }}</span>
+                              <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{{ dimensionLabel(dim) }}</span>
                               <div class="flex items-baseline gap-1 mt-1">
                                 <span class="text-2xl font-bold text-blue-900">{{ metric.score }}</span>
                                 <span class="text-xs text-slate-400">/2</span>
@@ -200,6 +425,36 @@
                       }
                     }
                   </div>
+
+                  <!-- Consistency with the project (6th dimension) -->
+                  @if (aiData.evaluation.CONSISTENCY; as consistency) {
+                    @if (isTypingVisible(msg.id, aiData, 'dim', consistencyIndex)) {
+                      @if (consistency.score === null || consistency.score === undefined) {
+                        <p class="text-xs text-slate-400 px-1 animate-fade-in">
+                          <span class="font-semibold uppercase tracking-wider">Consistencia:</span> no aplica, se evaluó fuera de un proyecto.
+                        </p>
+                      } @else {
+                        <div class="p-4 rounded-lg bg-white border flex gap-4 shadow-sm animate-fade-in"
+                             [class]="consistency.score === 0 ? 'border-red-200' : consistency.score === 1 ? 'border-amber-200' : 'border-slate-200'">
+                          <div class="flex-shrink-0 w-28">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Consistencia con el proyecto</span>
+                            <div class="flex items-baseline gap-1 mt-1">
+                              <span class="text-2xl font-bold"
+                                    [class]="consistency.score === 0 ? 'text-red-600' : consistency.score === 1 ? 'text-amber-600' : 'text-blue-900'">{{ consistency.score }}</span>
+                              <span class="text-xs text-slate-400">/2</span>
+                            </div>
+                          </div>
+                          <p class="text-xs text-slate-600 leading-relaxed">
+                            @if (msg.id === typingMessageId()) {
+                              <app-typewriter [text]="consistency.explanation" [speed]="typingSpeed" />
+                            } @else {
+                              {{ consistency.explanation }}
+                            }
+                          </p>
+                        </div>
+                      }
+                    }
+                  }
 
                   <!-- Feedback: Suggestions -->
                   @if (isTypingVisible(msg.id, aiData, 'sug', 0)) {
@@ -375,6 +630,155 @@
               class="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold cursor-pointer transition-all shadow-sm active:scale-95"
             >
               Guardar Configuración
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Create / Edit Project Modal -->
+    @if (projectModal(); as modal) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 animate-fade-in" (click)="closeModals()">
+        <form
+          (ngSubmit)="saveProject()"
+          (click)="$event.stopPropagation()"
+          class="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden"
+        >
+          <div class="p-6 space-y-4">
+            <h3 class="text-lg font-semibold text-slate-900">{{ modal.mode === 'edit' ? 'Editar proyecto' : 'Nuevo proyecto' }}</h3>
+
+            @if (projectError()) {
+              <p class="text-sm text-red-600">{{ projectError() }}</p>
+            }
+
+            <div>
+              <label for="project-name" class="block text-sm font-medium text-slate-700 mb-1.5">Nombre</label>
+              <input
+                id="project-name"
+                name="projectName"
+                type="text"
+                maxlength="100"
+                autocomplete="off"
+                [(ngModel)]="projectName"
+                placeholder="Ej: Sistema de reservas del hotel"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 text-sm"
+              />
+            </div>
+
+            <div>
+              <label for="project-description" class="block text-sm font-medium text-slate-700 mb-1.5">
+                Descripción <span class="text-slate-400 font-normal">(opcional)</span>
+              </label>
+              <textarea
+                id="project-description"
+                name="projectDescription"
+                rows="4"
+                maxlength="2000"
+                [(ngModel)]="projectDescription"
+                placeholder="¿De qué trata el sistema? ¿Quiénes son sus actores? ¿Qué términos clave usa?"
+                class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-blue-900 focus:ring-1 focus:ring-blue-900 text-sm resize-none"
+              ></textarea>
+              <p class="text-xs text-slate-400 mt-1">El modelo usa esta descripción como contexto al evaluar los requisitos del proyecto.</p>
+            </div>
+          </div>
+
+          <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button
+              type="button"
+              (click)="closeModals()"
+              [disabled]="projectSaving()"
+              class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer transition-all disabled:opacity-40"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              [disabled]="!projectName().trim() || projectSaving()"
+              class="px-4 py-2 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-sm font-semibold cursor-pointer transition-all shadow-sm disabled:opacity-40 disabled:pointer-events-none"
+            >
+              {{ projectSaving() ? 'Guardando...' : modal.mode === 'edit' ? 'Guardar cambios' : 'Crear proyecto' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+
+    <!-- Delete Project Confirmation -->
+    @if (projectToDelete(); as project) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 animate-fade-in" (click)="closeModals()">
+        <div (click)="$event.stopPropagation()" class="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
+          <div class="p-6 space-y-2">
+            <h3 class="text-lg font-semibold text-slate-900">Eliminar proyecto</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">
+              @switch (projectConversations(project.id).length) {
+                @case (0) { Se eliminará el proyecto <span class="font-semibold text-slate-900">{{ project.name }}</span>. }
+                @case (1) { Se eliminarán el proyecto <span class="font-semibold text-slate-900">{{ project.name }}</span> y su conversación. }
+                @default { Se eliminarán el proyecto <span class="font-semibold text-slate-900">{{ project.name }}</span> y sus {{ projectConversations(project.id).length }} conversaciones. }
+              }
+              Esta acción no se puede deshacer.
+            </p>
+          </div>
+          <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <button
+              (click)="closeModals()"
+              [disabled]="deletingProject()"
+              class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer transition-all disabled:opacity-40"
+            >
+              Cancelar
+            </button>
+            <button
+              (click)="confirmDeleteProject()"
+              [disabled]="deletingProject()"
+              class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold cursor-pointer transition-all shadow-sm disabled:opacity-40"
+            >
+              {{ deletingProject() ? 'Eliminando...' : 'Eliminar proyecto' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Move Conversation Modal -->
+    @if (conversationToMove(); as conv) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 animate-fade-in" (click)="closeModals()">
+        <div (click)="$event.stopPropagation()" class="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-sm w-full overflow-hidden">
+          <div class="px-6 pt-6 pb-3">
+            <h3 class="text-lg font-semibold text-slate-900">Mover a proyecto</h3>
+            <p class="text-sm text-slate-500 mt-1 truncate">{{ conv.title }}</p>
+          </div>
+          <div class="px-3 pb-3 max-h-72 overflow-y-auto">
+            @for (project of projects(); track project.id) {
+              <button
+                (click)="moveConversationTo(project.id)"
+                class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left text-sm cursor-pointer transition-all"
+                [class]="conv.projectId === project.id ? 'bg-blue-50 text-blue-900 font-medium' : 'text-slate-700 hover:bg-slate-100'"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-4 h-4 text-amber-500 flex-shrink-0">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
+                </svg>
+                <span class="truncate">{{ project.name }}</span>
+                @if (conv.projectId === project.id) {
+                  <span class="ml-auto text-xs">Actual</span>
+                }
+              </button>
+            } @empty {
+              <p class="px-3 py-2 text-sm text-slate-500">Todavía no tienes proyectos.</p>
+            }
+            @if (conv.projectId) {
+              <button
+                (click)="moveConversationTo(null)"
+                class="w-full flex items-center gap-2.5 px-3 py-2.5 mt-1 border-t border-slate-100 rounded-lg text-left text-sm text-slate-600 hover:bg-slate-100 cursor-pointer transition-all"
+              >
+                Quitar del proyecto
+              </button>
+            }
+          </div>
+          <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+            <button
+              (click)="closeModals()"
+              class="px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-sm font-medium cursor-pointer transition-all"
+            >
+              Cancelar
             </button>
           </div>
         </div>
