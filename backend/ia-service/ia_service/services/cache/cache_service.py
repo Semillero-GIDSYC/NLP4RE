@@ -8,7 +8,7 @@ import redis.asyncio as redis
 from ia_service.core.config import get_settings
 
 # Subir este número cuando cambie un prompt, para ignorar las respuestas guardadas con el prompt viejo
-CACHE_VERSION = 2
+CACHE_VERSION = 4
 
 settings = get_settings()
 _client = redis.from_url(settings.REDIS_URL, decode_responses=True)

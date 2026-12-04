@@ -18,14 +18,17 @@ CONSISTENCY_NOT_APPLICABLE = {
 }
 
 CONSISTENCY_RULE = """6. CONSISTENCY (Consistencia con el proyecto): Mide si el requisito es coherente con los demás requisitos del proyecto: no los contradice ni los repite.
-   - Nivel 0: Contradice a otro requisito del proyecto (valores, comportamientos o reglas incompatibles) o lo duplica (expresa la misma funcionalidad con otras palabras).
-   - Nivel 1: Se solapa parcialmente con otro requisito del proyecto o depende de él sin mencionarlo explícitamente.
-   - Nivel 2: Es coherente con todos los requisitos del proyecto: no los contradice, no los repite y no se solapa con ellos."""
+   - Nivel 0: Contradice a otro requisito del proyecto (valores, permisos, comportamientos o reglas incompatibles: no pueden cumplirse los dos a la vez) o lo duplica (especifica la misma acción, sobre el mismo objeto y para los mismos actores, con otras palabras; o uno de los dos ya contiene por completo al otro).
+   - Nivel 1: Repite solo una parte de la funcionalidad de otro requisito: una parte concreta de lo que pide ya está especificada en otro requisito, pero el resto es nuevo.
+   - Nivel 2: No contradice ni repite ningún requisito del proyecto. Compartir el mismo módulo, tema u objeto con otros requisitos es normal y no reduce el puntaje."""
 
 CONSISTENCY_INSTRUCTIONS = """5. Para la dimensión "CONSISTENCY":
    - Compara el requerimiento únicamente con los requisitos listados en el "Contexto del proyecto".
    - Si asignas 0 o 1, indica en la explicación con cuál requisito ocurre el conflicto usando su identificador (por ejemplo, "[R3]") y explica brevemente la contradicción, la duplicación o el solapamiento.
-   - Los requisitos marcados "(misma conversación)" pueden ser versiones anteriores del mismo requisito que el estudiante está reescribiendo: si el requerimiento parece una reescritura de uno de ellos, no lo cuentes como duplicado ni como contradicción.
+   - Operaciones distintas sobre el mismo objeto (crear, consultar, modificar, eliminar) son requisitos diferentes y complementarios: no son duplicados ni solapamientos. Por ejemplo, "eliminar un plan de trabajo" no repite a "registrar un plan de trabajo" ni a "modificar un plan de trabajo". En cambio, la misma operación sobre el mismo objeto dicha con sinónimos sí es un duplicado (borrar = eliminar, editar = modificar, consultar = visualizar = ver, agendar = reservar).
+   - Que un requisito se relacione con otro, lo complemente o dependa de él no es una inconsistencia.
+   - Solo asigna 0 o 1 si puedes señalar exactamente qué parte de la funcionalidad se repite o qué regla se contradice; si no puedes, asigna 2.
+   - Los requisitos marcados "(misma conversación)" pueden ser versiones anteriores del mismo requisito que el estudiante está reescribiendo: si el requerimiento parece una reescritura de uno de ellos, no lo cuentes como duplicado ni como contradicción. Esta excepción aplica solo a los requisitos que tienen esa marca; un requisito sin la marca que diga lo mismo sí es un duplicado.
    - Si el proyecto todavía no tiene otros requisitos, asigna 2 y explica que es el primer requisito del proyecto.
    - Usa la descripción del proyecto como contexto del dominio (actores, términos), sin cambiar las reglas de puntuación de las demás dimensiones."""
 
