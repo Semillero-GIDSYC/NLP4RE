@@ -8,7 +8,7 @@ import redis.asyncio as redis
 from ia_service.core.config import get_settings
 
 # Subir este número cuando cambie un prompt, para ignorar las respuestas guardadas con el prompt viejo
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 
 settings = get_settings()
 _client = redis.from_url(settings.REDIS_URL, decode_responses=True)
@@ -18,11 +18,13 @@ _client = redis.from_url(settings.REDIS_URL, decode_responses=True)
 in_flight: dict[str, asyncio.Future] = {}
 
 
-def build_cache_key(text: str, provider: str | None, model: str | None) -> str:
+def build_cache_key(text: str, provider: str | None, model: str | None, project_fp: str | None = None) -> str:
+    """project_fp es la huella del contexto del proyecto: el mismo requisito en otro proyecto no comparte caché."""
     normalized = re.sub(r"\s+", " ", text.strip().lower())
     normalized = re.sub(r"[.!?]+$", "", normalized)
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-    return f"nlp4re:cache:v{CACHE_VERSION}:{provider or 'default'}:{model or 'default'}:{digest}"
+    scope = f"project-{project_fp}" if project_fp else "no-project"
+    return f"nlp4re:cache:v{CACHE_VERSION}:{provider or 'default'}:{model or 'default'}:{scope}:{digest}"
 
 
 async def get_cached(key: str) -> dict | None:

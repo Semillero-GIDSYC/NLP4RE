@@ -69,14 +69,22 @@ class EvaluationScore(BaseModel):
     explanation: str = Field(..., description="Explicación de la puntuación")
 
 
+class ConsistencyScore(BaseModel):
+    """Consistencia con el proyecto: score null cuando el requisito no pertenece a un proyecto."""
+
+    score: Optional[int] = Field(default=None, ge=0, le=2, description="Puntuación 0-2, o null si no aplica")
+    explanation: str = Field(..., description="Explicación de la puntuación")
+
+
 class EvaluationResult(BaseModel):
-    """Resultado de la evaluación de un requisito (5 dimensiones)."""
+    """Resultado de la evaluación de un requisito (5 dimensiones + consistencia con el proyecto)."""
 
     VERIFIABILITY: EvaluationScore
     ATOMICITY: EvaluationScore
     AMBIGUITY: EvaluationScore
     COMPLETENESS: EvaluationScore
     TRACEABLE: EvaluationScore
+    CONSISTENCY: Optional[ConsistencyScore] = None
 
 
 class FeedbackResult(BaseModel):
@@ -95,6 +103,21 @@ class ModelInfo(BaseModel):
     requires_key: bool = True
 
 
+class ProjectRequirementInput(BaseModel):
+    """Requisito ya evaluado dentro del proyecto."""
+
+    text: str
+    sameConversation: bool = False
+
+
+class ProjectContextInput(BaseModel):
+    """Contexto del proyecto al que pertenece el requisito."""
+
+    name: str
+    description: Optional[str] = None
+    requirements: list[ProjectRequirementInput] = Field(default_factory=list)
+
+
 class AnalyzeRequest(BaseModel):
     """Input para analizar un requisito."""
 
@@ -103,6 +126,7 @@ class AnalyzeRequest(BaseModel):
     model: Optional[str] = Field(default=None, description="Nombre específico del modelo")
     api_key: Optional[str] = Field(default=None, description="API Key personalizada opcional")
     base_url: Optional[str] = Field(default=None, description="URL base para servidor local (ej. LM Studio)")
+    project: Optional[ProjectContextInput] = Field(default=None, description="Contexto del proyecto (opcional)")
 
 
 class AnalyzeResponse(BaseModel):

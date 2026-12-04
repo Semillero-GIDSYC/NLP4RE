@@ -14,7 +14,18 @@ from ia_service.schemas.schemas import (
     ModelInfo,
 )
 from ia_service.services.retriever.retriever_service import retrieve_context
-from ia_service.services.evaluation.evaluation_service import evaluate_requirement
+from ia_service.services.evaluation.evaluation_service import (
+    CONSISTENCY,
+    CONSISTENCY_NOT_APPLICABLE,
+    evaluate_requirement,
+    evaluation_dimensions,
+)
+from ia_service.services.project_context.project_context_service import (
+    format_project_context,
+    parse_project_context,
+    project_fingerprint,
+    select_project_requirements,
+)
 from ia_service.services.feedback.feedback_service import generate_feedback
 from ia_service.services.classifier.classifier_service import classify_message
 from ia_service.services.cache.cache_service import build_cache_key, get_cached, save_cached, in_flight
@@ -161,6 +172,11 @@ async def analyze_requirement(request: AnalyzeRequest):
         context_docs = retrieve_context(request.text, k=3)
         context_texts = [doc.page_content for doc in context_docs]
 
+        project = parse_project_context(request.project.model_dump() if request.project else None)
+        project_str = None
+        if project:
+            project_str = format_project_context(project, select_project_requirements(request.text, project))
+
         evaluation = evaluate_requirement(
             requirement_text=request.text,
             context_docs=context_docs,
@@ -168,6 +184,7 @@ async def analyze_requirement(request: AnalyzeRequest):
             model=request.model,
             api_key=request.api_key,
             base_url=request.base_url,
+            project_context=project_str,
         )
 
         feedback = generate_feedback(
@@ -178,6 +195,9 @@ async def analyze_requirement(request: AnalyzeRequest):
             api_key=request.api_key,
             base_url=request.base_url,
         )
+
+        if not project:
+            evaluation[CONSISTENCY] = dict(CONSISTENCY_NOT_APPLICABLE)
 
         return AnalyzeResponse(
             original_text=request.text,
@@ -309,10 +329,12 @@ async def _run_pipeline(
     model: str | None,
     api_key: str | None,
     base_url: str | None,
+    project_context: str | None = None,
 ) -> tuple[dict, bool]:
     """
     Ejecuta el análisis completo: clasificar → contexto → evaluación → feedback.
     Envía al cliente los mensajes de estado y los chunks del streaming, pero no el resultado final.
+    Con project_context (texto ya formateado) también se califica CONSISTENCY.
 
     Returns:
         (resultado, se_puede_cachear). No se cachea si hubo un error de parseo.
@@ -352,17 +374,21 @@ async def _run_pipeline(
     examples_list = retrieve_examples(requirement_text, k=4)
     examples_str = _format_db_examples(examples_list)
 
+    with_project = project_context is not None
+    dimensions = evaluation_dimensions(with_project)
+
     llm = get_llm(provider=provider, model=model, api_key=api_key, base_url=base_url)
-    eval_prompt = _build_evaluation_prompt(examples_str)
+    eval_prompt = _build_evaluation_prompt(examples_str, with_project=with_project)
     context_str = _format_context(context_docs)
 
     eval_chain = eval_prompt | llm | StrOutputParser()
 
+    eval_inputs = {"context": context_str, "requirement": requirement_text}
+    if with_project:
+        eval_inputs["project_context"] = project_context
+
     raw_eval_response = ""
-    async for chunk in eval_chain.astream({
-        "context": context_str,
-        "requirement": requirement_text
-    }):
+    async for chunk in eval_chain.astream(eval_inputs):
         raw_eval_response += chunk
         await websocket.send_json({"type": "evaluation_chunk", "content": chunk})
 
@@ -380,10 +406,10 @@ async def _run_pipeline(
         parse_ok = False
         evaluation = {
             dim: {"score": 0, "explanation": "Error de parseo de JSON en streaming. Usando fallback."}
-            for dim in ["VERIFIABILITY", "ATOMICITY", "AMBIGUITY", "COMPLETENESS", "TRACEABLE"]
+            for dim in dimensions
         }
 
-    required_keys = {"VERIFIABILITY", "ATOMICITY", "AMBIGUITY", "COMPLETENESS", "TRACEABLE"}
+    required_keys = set(dimensions)
     if not required_keys.issubset(evaluation.keys()):
         parse_ok = False
         for key in (required_keys - evaluation.keys()):
@@ -422,6 +448,10 @@ async def _run_pipeline(
     if "suggestions" not in feedback:
         parse_ok = False
         feedback["suggestions"] = ["Sugerencias no disponibles."]
+
+    # Sin proyecto no hay con qué comparar: se agrega después del feedback para no confundir al modelo
+    if not with_project:
+        evaluation[CONSISTENCY] = dict(CONSISTENCY_NOT_APPLICABLE)
 
     return {"type": "evaluation", "evaluation": evaluation, "feedback": feedback}, parse_ok
 
@@ -464,6 +494,7 @@ async def websocket_analyze(websocket: WebSocket):
         model = None
         api_key = None
         base_url = None
+        project = None
 
         try:
             js = json.loads(data)
@@ -473,6 +504,7 @@ async def websocket_analyze(websocket: WebSocket):
                 model = js.get("model")
                 api_key = js.get("apiKey") or js.get("api_key")
                 base_url = js.get("localUrl") or js.get("base_url")
+                project = parse_project_context(js.get("project"))
         except Exception:
             pass
 
@@ -481,7 +513,15 @@ async def websocket_analyze(websocket: WebSocket):
             await websocket.close()
             return
 
-        key = build_cache_key(requirement_text, provider, model)
+        project_context = None
+        selected_requirements = None
+        if project:
+            selected_requirements = select_project_requirements(requirement_text, project)
+            project_context = format_project_context(project, selected_requirements)
+
+        key = build_cache_key(
+            requirement_text, provider, model, project_fingerprint(project, selected_requirements)
+        )
 
         # 1. ¿Ya está en caché?
         cached = await get_cached(key)
@@ -505,7 +545,7 @@ async def websocket_analyze(websocket: WebSocket):
         result = None
         try:
             result, cacheable = await _run_pipeline(
-                websocket, requirement_text, provider, model, api_key, base_url
+                websocket, requirement_text, provider, model, api_key, base_url, project_context
             )
             if cacheable:
                 await save_cached(key, result)
