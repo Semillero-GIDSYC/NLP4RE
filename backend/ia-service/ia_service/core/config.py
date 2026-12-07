@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://redis:6379/0"
     CACHE_TTL_SECONDS: int = 86400
 
+    # Contexto de proyectos: estrategia para elegir los requisitos que se envían al modelo
+    PROJECT_CONTEXT_STRATEGY: str = "all"
+    # Máximo de requisitos del proyecto en el prompt (0 = sin límite)
+    PROJECT_CONTEXT_MAX_REQUIREMENTS: int = 0
+
     DOCS_DIR: str = Field(default="/app/docs")
 
     @property
