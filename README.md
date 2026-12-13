@@ -16,6 +16,14 @@ Recibe un requisito, lo evalúa en 5 dimensiones de calidad y genera sugerencias
 
 Cada dimensión recibe un score de **0** (malo), **1** (parcial) o **2** (bueno).
 
+Cuando el requisito se evalúa dentro de un **proyecto**, se califica una sexta dimensión:
+
+| Dimensión | ¿Qué mide? |
+|-----------|------------|
+| **Consistencia** | ¿Contradice o repite a otro requisito del mismo proyecto? |
+
+Fuera de un proyecto, la consistencia se marca como "No aplica".
+
 ## Arquitectura
 
 ```
@@ -37,6 +45,26 @@ Caché → Clasificador → Retriever (pgvector) → LLM Evaluación → LLM Fee
 - **Retriever**: busca contexto relevante de la ISO 29148 y requisitos de ejemplo en pgvector
 - **Evaluación**: LLM puntúa el requisito en las 5 dimensiones
 - **Feedback**: LLM genera sugerencias de mejora
+
+### Proyectos
+
+Las conversaciones se pueden agrupar en **proyectos** (carpetas en la barra lateral). Un proyecto tiene nombre y descripción, y reúne los requisitos evaluados en todas sus conversaciones.
+
+Cuando se evalúa un requisito dentro de un proyecto, el frontend envía al `ia-service` la descripción del proyecto y sus requisitos previos. El modelo los recibe numerados (`[R1]`, `[R2]`...) y califica la dimensión **Consistencia**; si encuentra una contradicción o un duplicado, la explicación indica con cuál requisito.
+
+- **Selector de contexto**: decide qué requisitos del proyecto entran al prompt. La estrategia `all` (por defecto) envía todos; para agregar otra (por ejemplo, los más similares por embeddings) basta con implementar `ContextSelector` y registrarla en `services/project_context/project_context_service.py`.
+- **Caché**: la clave incluye una huella del contexto del proyecto, así que el mismo requisito en otro proyecto no reutiliza la respuesta.
+- Al eliminar un proyecto se eliminan también sus conversaciones.
+
+Endpoints de proyectos en `users-service`:
+
+| Método | Ruta | Descripción |
+|--------|------|-------------|
+| `GET` / `POST` | `/api/v1/projects` | Listar / crear proyectos |
+| `GET` / `PUT` / `DELETE` | `/api/v1/projects/{id}` | Ver, editar o eliminar un proyecto (con sus conversaciones) |
+| `GET` | `/api/v1/projects/{id}/requirements` | Requisitos evaluados en el proyecto |
+| `PATCH` | `/api/v1/conversations/{id}/project` | Mover una conversación a un proyecto (`projectId: null` la saca) |
+| `PATCH` | `/api/v1/conversations/{id}/messages/{messageId}` | Marcar un mensaje como `REQUIREMENT` o `CHAT` |
 
 | Servicio | Puerto |
 |----------|--------|
@@ -143,6 +171,10 @@ GOOGLE_API_KEY=tu-key-gemini
 
 # Vigencia de las respuestas en caché (segundos)
 CACHE_TTL_SECONDS=86400
+
+# Contexto de proyectos: estrategia del selector y máximo de requisitos (0 = sin límite)
+PROJECT_CONTEXT_STRATEGY=all
+PROJECT_CONTEXT_MAX_REQUIREMENTS=0
 ```
 
 ---
@@ -152,6 +184,7 @@ CACHE_TTL_SECONDS=86400
 1. **Evaluación del pipeline**: se utiliza el enfoque de **LLM-as-a-judge** en [LLM-as-a-judge.ipynb](./client/LLM-as-a-judge.ipynb) para medir de forma automatizada la calidad del sistema frente al dataset base.
 2. **Control de Rate Limits**: los notebooks incorporan retrasos base (`time.sleep`) y reintentos automáticos con respaldo exponencial ante errores HTTP `429 (Resource Exhausted)` de las APIs de la nube.
 3. **Módulo de Usuarios**: implementado en `users-service` (registro, login con JWT, perfil y conversaciones).
+4. **Proyectos**: agrupación de conversaciones con evaluación de consistencia entre requisitos.
 
 ---
 

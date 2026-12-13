@@ -1,5 +1,7 @@
 fastapi>=0.115.0
 uvicorn[standard]>=0.34.0
+# FastAPI >=0.16x usa opentelemetry-api; la 1.46 cambió la firma de get_logger y rompe todas las peticiones
+opentelemetry-api>=1.44.0,<1.46
 python-multipart>=0.0.20
 
 sqlalchemy>=2.0.0

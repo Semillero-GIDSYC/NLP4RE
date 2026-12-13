@@ -1,14 +1,46 @@
 export interface ConversationResponse {
   id: string;
   title: string;
+  projectId: string | null;
   createdAt: string;
 }
+
+export type MessageKind = 'REQUIREMENT' | 'CHAT';
 
 export interface MessageResponse {
   id: string;
   sender: string;
   content: string;
+  kind: MessageKind;
   createdAt: string;
+}
+
+export interface ProjectResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  conversationCount: number;
+  createdAt: string;
+}
+
+export interface ProjectRequest {
+  name: string;
+  description: string;
+}
+
+export interface ProjectRequirement {
+  id: string;
+  conversationId: string;
+  conversationTitle: string;
+  content: string;
+  createdAt: string;
+}
+
+/** Contexto del proyecto que se envía al servicio de IA junto con el requisito. */
+export interface ProjectContextPayload {
+  name: string;
+  description: string | null;
+  requirements: { text: string; sameConversation: boolean }[];
 }
 
 export interface ModelInfo {

@@ -10,6 +10,34 @@ from ia_service.core.config import get_settings
 from ia_service.core.llm import get_llm
 
 
+BASE_DIMENSIONS = ["VERIFIABILITY", "ATOMICITY", "AMBIGUITY", "COMPLETENESS", "TRACEABLE"]
+CONSISTENCY = "CONSISTENCY"
+CONSISTENCY_NOT_APPLICABLE = {
+    "score": None,
+    "explanation": "No aplica: el requisito no pertenece a un proyecto, así que no hay otros requisitos con los cuales compararlo.",
+}
+
+CONSISTENCY_RULE = """6. CONSISTENCY (Consistencia con el proyecto): Mide si el requisito es coherente con los demás requisitos del proyecto: no los contradice ni los repite.
+   - Nivel 0: Contradice a otro requisito del proyecto (valores, permisos, comportamientos o reglas incompatibles: no pueden cumplirse los dos a la vez) o lo duplica (especifica la misma acción, sobre el mismo objeto y para los mismos actores, con otras palabras; o uno de los dos ya contiene por completo al otro).
+   - Nivel 1: Repite solo una parte de la funcionalidad de otro requisito: una parte concreta de lo que pide ya está especificada en otro requisito, pero el resto es nuevo.
+   - Nivel 2: No contradice ni repite ningún requisito del proyecto. Compartir el mismo módulo, tema u objeto con otros requisitos es normal y no reduce el puntaje."""
+
+CONSISTENCY_INSTRUCTIONS = """5. Para la dimensión "CONSISTENCY":
+   - Compara el requerimiento únicamente con los requisitos listados en el "Contexto del proyecto".
+   - Si asignas 0 o 1, indica en la explicación con cuál requisito ocurre el conflicto usando su identificador (por ejemplo, "[R3]") y explica brevemente la contradicción, la duplicación o el solapamiento.
+   - Operaciones distintas sobre el mismo objeto (crear, consultar, modificar, eliminar) son requisitos diferentes y complementarios: no son duplicados ni solapamientos. Por ejemplo, "eliminar un plan de trabajo" no repite a "registrar un plan de trabajo" ni a "modificar un plan de trabajo". En cambio, la misma operación sobre el mismo objeto dicha con sinónimos sí es un duplicado (borrar = eliminar, editar = modificar, consultar = visualizar = ver, agendar = reservar).
+   - Que un requisito se relacione con otro, lo complemente o dependa de él no es una inconsistencia.
+   - Solo asigna 0 o 1 si puedes señalar exactamente qué parte de la funcionalidad se repite o qué regla se contradice; si no puedes, asigna 2.
+   - Los requisitos marcados "(misma conversación)" pueden ser versiones anteriores del mismo requisito que el estudiante está reescribiendo: si el requerimiento parece una reescritura de uno de ellos, no lo cuentes como duplicado ni como contradicción. Esta excepción aplica solo a los requisitos que tienen esa marca; un requisito sin la marca que diga lo mismo sí es un duplicado.
+   - Si el proyecto todavía no tiene otros requisitos, asigna 2 y explica que es el primer requisito del proyecto.
+   - Usa la descripción del proyecto como contexto del dominio (actores, términos), sin cambiar las reglas de puntuación de las demás dimensiones."""
+
+
+def evaluation_dimensions(with_project: bool) -> list[str]:
+    """Dimensiones que el modelo debe calificar: CONSISTENCY solo cuando hay proyecto."""
+    return BASE_DIMENSIONS + [CONSISTENCY] if with_project else list(BASE_DIMENSIONS)
+
+
 def _get_llm(provider: str | None = None, model: str | None = None, api_key: str | None = None, base_url: str | None = None):
     return get_llm(provider=provider, model=model, api_key=api_key, base_url=base_url)
 
@@ -45,10 +73,12 @@ def _format_db_examples(examples: list[dict]) -> str:
     return examples_str
 
 
-def _build_evaluation_prompt(examples_str: str) -> ChatPromptTemplate:
+def _build_evaluation_prompt(examples_str: str, with_project: bool = False) -> ChatPromptTemplate:
     """
     Construye el prompt de evaluación con reglas del sistema (ISO 29148),
     ejemplos recuperados de la DB y contexto normativo.
+    Con with_project=True agrega el contexto del proyecto (variable {project_context})
+    y la dimensión CONSISTENCY.
     """
     # Definición estática de las reglas basadas en la ISO 29148
     rules_str = """1. VERIFIABILITY (Verificabilidad): Mide si existe un proceso finito y costo-efectivo para comprobar que el sistema cumple el requisito. Evitar términos subjetivos.
@@ -76,6 +106,17 @@ def _build_evaluation_prompt(examples_str: str) -> ChatPromptTemplate:
    - Nivel 1: Solo menciona a un actor genérico (ej. "El administrador...", "The user...", "todos los actores") o implica un flujo general, sin vincularse a un código o identificador formal de caso de uso o requisito origen.
    - Nivel 2: Referencia de manera clara, explícita y formal su origen o documento fuente mediante un identificador o código formal (ej. "según el caso de uso UC-04", "requisito de negocio BR-12")."""
 
+    if with_project:
+        rules_str += "\n\n" + CONSISTENCY_RULE
+    project_section = (
+        "\nContexto del proyecto al que pertenece el requerimiento:\n{project_context}\n" if with_project else ""
+    )
+    consistency_instructions = "\n" + CONSISTENCY_INSTRUCTIONS if with_project else ""
+    consistency_output = (
+        ',\n  "CONSISTENCY": {{"score": <0|1|2>, "explanation": "<explicación concisa en español que cite el requisito en conflicto, si lo hay>"}}'
+        if with_project else ""
+    )
+
     template = f"""Eres un experto en Ingeniería de Requisitos.
 Se te proporcionará contexto normativo basado en la ISO 29148.
 Tu tarea es evaluar un requerimiento según las reglas y ejemplos de referencia proporcionados.
@@ -88,7 +129,7 @@ Ejemplos de referencia recuperados dinámicamente de la base de datos (con sus p
 
 Contexto normativo recuperado de la ISO:
 {{context}}
-
+{project_section}
 Requerimiento a evaluar:
 {{requirement}}
 
@@ -103,7 +144,7 @@ INSTRUCCIONES DE PUNTUACIÓN GENERALES:
 3. Para la dimensión "TRACEABLE":
    - Mide si hay referencia explícita al origen.
    - REGLA ESTRICTA: Si el requerimiento no menciona un identificador o código formal (como "UC-04" o "BR-12"), pero sí menciona un actor genérico o rol (como "El administrador"), el puntaje de TRACEABLE debe ser 1 (No 2). Si no menciona absolutamente ningún actor ni origen, debe ser 0.
-4. REGLA DE FIDELIDAD (FAITHFULNESS): En cada "explanation", debes justificar tu puntuación utilizando de forma directa la información provista en el "Contexto normativo recuperado de la ISO". Si el contexto recuperado no contiene información pertinente sobre el tema del requisito, indícalo explícitamente en la explicación en lugar de inventar justificaciones o asumir normas externas.
+4. REGLA DE FIDELIDAD (FAITHFULNESS): En cada "explanation", debes justificar tu puntuación utilizando de forma directa la información provista en el "Contexto normativo recuperado de la ISO". Si el contexto recuperado no contiene información pertinente sobre el tema del requisito, indícalo explícitamente en la explicación en lugar de inventar justificaciones o asumir normas externas.{consistency_instructions}
 
 INSTRUCCIONES DE SALIDA:
 Analiza el requerimiento y devuelve EXACTAMENTE un JSON válido con la siguiente estructura (conservando la clave "AMBIGUITY" para compatibilidad con la base de datos):
@@ -112,7 +153,7 @@ Analiza el requerimiento y devuelve EXACTAMENTE un JSON válido con la siguiente
   "ATOMICITY": {{{{"score": <0|1|2>, "explanation": "<explicación concisa en español>"}}}},
   "AMBIGUITY": {{{{"score": <0|1|2>, "explanation": "<explicación concisa en español de la claridad o falta de ambigüedad del requisito>"}}}},
   "COMPLETENESS": {{{{"score": <0|1|2>, "explanation": "<explicación concisa en español>"}}}},
-  "TRACEABLE": {{{{"score": <0|1|2>, "explanation": "<explicación concisa en español>"}}}}
+  "TRACEABLE": {{{{"score": <0|1|2>, "explanation": "<explicación concisa en español>"}}}}{consistency_output}
 }}}}
 
 IMPORTANTE:
@@ -143,9 +184,11 @@ def evaluate_requirement(
     model: str | None = None,
     api_key: str | None = None,
     base_url: str | None = None,
+    project_context: str | None = None,
 ) -> dict:
     """
     Evalúa un requisito usando LLM con contexto del retriever.
+    Si se pasa project_context (texto ya formateado), también califica CONSISTENCY.
 
     Args:
         requirement_text: Texto del requisito a evaluar.
@@ -165,15 +208,16 @@ def evaluate_requirement(
     examples_str = _format_db_examples(examples_list)
 
     llm = get_llm(provider=provider, model=model, api_key=api_key, base_url=base_url)
-    prompt = _build_evaluation_prompt(examples_str)
+    with_project = project_context is not None
+    prompt = _build_evaluation_prompt(examples_str, with_project=with_project)
     context_str = _format_context(context_docs)
 
     # Ejecutar cadena LLM
     chain = prompt | llm | StrOutputParser()
-    raw_response = chain.invoke({
-        "context": context_str,
-        "requirement": requirement_text,
-    })
+    inputs = {"context": context_str, "requirement": requirement_text}
+    if with_project:
+        inputs["project_context"] = project_context
+    raw_response = chain.invoke(inputs)
 
 
     # Parsear JSON de la respuesta
@@ -190,7 +234,7 @@ def evaluate_requirement(
         evaluation = json.loads(cleaned)
 
         # Validar estructura
-        required_keys = {"VERIFIABILITY", "ATOMICITY", "AMBIGUITY", "COMPLETENESS", "TRACEABLE"}
+        required_keys = set(evaluation_dimensions(with_project))
         if not required_keys.issubset(evaluation.keys()):
             missing = required_keys - evaluation.keys()
             # Agregar dimensiones faltantes con score 0
@@ -204,5 +248,5 @@ def evaluate_requirement(
         # Fallback: retornar evaluación vacía
         return {
             dim: {"score": 0, "explanation": "Error en la evaluación automática. Revisar manualmente."}
-            for dim in ["VERIFIABILITY", "ATOMICITY", "AMBIGUITY", "COMPLETENESS", "TRACEABLE"]
+            for dim in evaluation_dimensions(with_project)
         }

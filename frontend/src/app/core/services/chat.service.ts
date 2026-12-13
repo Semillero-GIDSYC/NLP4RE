@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { ConversationResponse, MessageResponse } from '../models/chat.model';
+import { ConversationResponse, MessageKind, MessageResponse } from '../models/chat.model';
 
 @Injectable({
   providedIn: 'root'
@@ -14,8 +14,12 @@ export class ChatService {
     return this.http.get<ConversationResponse[]>(this.apiUrl);
   }
 
-  createConversation(title: string): Observable<ConversationResponse> {
-    return this.http.post<ConversationResponse>(this.apiUrl, { title });
+  createConversation(title: string, projectId: string | null = null): Observable<ConversationResponse> {
+    return this.http.post<ConversationResponse>(this.apiUrl, { title, projectId });
+  }
+
+  moveConversation(conversationId: string, projectId: string | null): Observable<ConversationResponse> {
+    return this.http.patch<ConversationResponse>(`${this.apiUrl}/${conversationId}/project`, { projectId });
   }
 
   getMessages(conversationId: string): Observable<MessageResponse[]> {
@@ -24,6 +28,10 @@ export class ChatService {
 
   addMessage(conversationId: string, sender: string, content: string): Observable<MessageResponse> {
     return this.http.post<MessageResponse>(`${this.apiUrl}/${conversationId}/messages`, { sender, content });
+  }
+
+  updateMessageKind(conversationId: string, messageId: string, kind: MessageKind): Observable<MessageResponse> {
+    return this.http.patch<MessageResponse>(`${this.apiUrl}/${conversationId}/messages/${messageId}`, { kind });
   }
 
   deleteConversation(conversationId: string): Observable<void> {

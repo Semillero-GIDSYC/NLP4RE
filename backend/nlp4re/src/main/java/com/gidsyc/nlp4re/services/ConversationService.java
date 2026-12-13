@@ -11,7 +11,9 @@ import java.util.UUID;
 public interface ConversationService {
     List<ConversationResponse> getConversations(String username);
     ConversationResponse createConversation(String username, ConversationRequest request);
+    ConversationResponse moveConversation(UUID conversationId, String username, UUID projectId);
     List<MessageResponse> getMessages(UUID conversationId, String username);
     MessageResponse addMessage(UUID conversationId, String username, MessageRequest request);
+    MessageResponse updateMessageKind(UUID conversationId, UUID messageId, String username, String kind);
     void deleteConversation(UUID conversationId, String username);
 }
